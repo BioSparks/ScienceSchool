@@ -1,13 +1,24 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
 import {
-  getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+  getAuth,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
 import {
-  getFirestore, collection, addDoc, getDocs, serverTimestamp
+  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  serverTimestamp,
+  deleteDoc,
+  doc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// Firebase configuration
+// FIREBASE CONFIGURATION
 const firebaseConfig = {
   apiKey: "AIzaSyBPjXsRI9vxfbrd0o_sBvaveiyYgZq11SM",
   authDomain: "biologyschool-863fe.firebaseapp.com",
@@ -28,6 +39,7 @@ const CLOUDINARY_UPLOAD_PRESET = "biospark_pdf";
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+
 const $ = (id) => document.getElementById(id);
 
 let currentUser = null;
@@ -64,7 +76,9 @@ const categoryNames = {
 };
 
 function isAdmin(user) {
-  return !!user && user.email === ADMIN_EMAIL && user.uid === ADMIN_UID;
+  return !!user &&
+    user.email === ADMIN_EMAIL &&
+    user.uid === ADMIN_UID;
 }
 
 function showMessage(element, message, isError = false) {
@@ -78,16 +92,27 @@ function subjectForClass(classNumber) {
 }
 
 function showOnly(sectionId) {
-  ["roleView", "selectionView", "mediumSection", "categorySection", "materialsView"]
-    .forEach(id => $(id)?.classList.add("hidden"));
+  [
+    "roleView",
+    "selectionView",
+    "mediumSection",
+    "categorySection",
+    "materialsView"
+  ].forEach(id => $(id)?.classList.add("hidden"));
+
   $(sectionId)?.classList.remove("hidden");
 }
 
 function renderCategories() {
-  const categories = selectedRole === "teacher" ? teacherCategories : studentCategories;
+  const categories =
+    selectedRole === "teacher"
+      ? teacherCategories
+      : studentCategories;
 
   $("categoryHeading").textContent =
-    selectedRole === "teacher" ? "Choose Teacher Resource" : "Select Study Material";
+    selectedRole === "teacher"
+      ? "Choose Teacher Resource"
+      : "Select Study Material";
 
   const grid = $("categoryGrid");
   grid.replaceChildren();
@@ -101,6 +126,7 @@ function renderCategories() {
   });
 }
 
+// NAVIGATION
 document.addEventListener("click", (event) => {
   const roleButton = event.target.closest("[data-role]");
   const classButton = event.target.closest("[data-class]");
@@ -114,7 +140,9 @@ document.addEventListener("click", (event) => {
     selectedCategory = "";
 
     $("roleHeading").textContent =
-      selectedRole === "teacher" ? "Teacher Portal" : "Student Portal";
+      selectedRole === "teacher"
+        ? "Teacher Portal"
+        : "Student Portal";
 
     showOnly("selectionView");
 
@@ -123,7 +151,9 @@ document.addEventListener("click", (event) => {
     selectedMedium = "";
     selectedCategory = "";
 
-    $("subjectName").textContent = subjectForClass(selectedClass);
+    $("subjectName").textContent =
+      subjectForClass(selectedClass);
+
     showOnly("mediumSection");
 
   } else if (mediumButton) {
@@ -137,11 +167,24 @@ document.addEventListener("click", (event) => {
   }
 });
 
-$("backToRoles")?.addEventListener("click", () => showOnly("roleView"));
-$("backToClasses")?.addEventListener("click", () => showOnly("selectionView"));
-$("backToMedium")?.addEventListener("click", () => showOnly("mediumSection"));
-$("backToCategories")?.addEventListener("click", () => showOnly("categorySection"));
+// BACK BUTTONS
+$("backToRoles")?.addEventListener("click", () =>
+  showOnly("roleView")
+);
 
+$("backToClasses")?.addEventListener("click", () =>
+  showOnly("selectionView")
+);
+
+$("backToMedium")?.addEventListener("click", () =>
+  showOnly("mediumSection")
+);
+
+$("backToCategories")?.addEventListener("click", () =>
+  showOnly("categorySection")
+);
+
+// ADMIN LOGIN
 $("adminLoginBtn")?.addEventListener("click", () => {
   $("loginModal")?.classList.remove("hidden");
 });
@@ -150,18 +193,19 @@ $("closeLogin")?.addEventListener("click", () => {
   $("loginModal")?.classList.add("hidden");
 });
 
+// UPLOAD TYPE
 $("uploadType")?.addEventListener("change", () => {
   const type = $("uploadType").value;
   const isDevice = type === "devicePdf";
-  const isLink = !isDevice;
 
   $("deviceFileArea").classList.toggle("hidden", !isDevice);
-  $("urlArea").classList.toggle("hidden", !isLink);
+  $("urlArea").classList.toggle("hidden", isDevice);
 
   $("uploadFile").required = isDevice;
-  $("uploadUrl").required = isLink;
+  $("uploadUrl").required = !isDevice;
 });
 
+// LOGIN FORM
 $("loginForm")?.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -177,11 +221,21 @@ $("loginForm")?.addEventListener("submit", async (event) => {
   try {
     showMessage(status, "Signing in...");
 
-    const result = await signInWithEmailAndPassword(auth, email, password);
+    const result = await signInWithEmailAndPassword(
+      auth,
+      email,
+      password
+    );
 
     if (!isAdmin(result.user)) {
       await signOut(auth);
-      showMessage(status, "This account is not the configured administrator.", true);
+
+      showMessage(
+        status,
+        "This account is not the configured administrator.",
+        true
+      );
+
       return;
     }
 
@@ -189,12 +243,22 @@ $("loginForm")?.addEventListener("submit", async (event) => {
     $("loginForm").reset();
     showMessage(status, "");
 
+    if (selectedCategory) {
+      await loadMaterials();
+    }
+
   } catch (error) {
     console.error("Login error:", error);
-    showMessage(status, "Login failed. Check the email and password.", true);
+
+    showMessage(
+      status,
+      "Login failed. Check the email and password.",
+      true
+    );
   }
 });
 
+// ADMIN LOGOUT
 $("adminLogoutBtn")?.addEventListener("click", async () => {
   try {
     await signOut(auth);
@@ -204,6 +268,7 @@ $("adminLogoutBtn")?.addEventListener("click", async () => {
   }
 });
 
+// AUTHENTICATION STATUS
 onAuthStateChanged(auth, (user) => {
   currentUser = user;
 
@@ -212,9 +277,14 @@ onAuthStateChanged(auth, (user) => {
   $("adminPanel")?.classList.toggle("hidden", !admin);
   $("adminLoginBtn")?.classList.toggle("hidden", admin);
   $("adminLogoutBtn")?.classList.toggle("hidden", !admin);
+
+  if (selectedCategory) {
+    loadMaterials();
+  }
 });
 
-function createMaterialCard(material) {
+// CREATE MATERIAL CARD WITH ADMIN DELETE BUTTON
+function createMaterialCard(material, materialId) {
   const card = document.createElement("article");
   card.className = "material-card";
 
@@ -227,9 +297,12 @@ function createMaterialCard(material) {
   const typeText = document.createElement("p");
   typeText.className = "material-type";
 
-  typeText.textContent = material.type === "pdf"
-    ? "PDF document"
-    : material.type === "youtube" ? "YouTube video" : "Website resource";
+  typeText.textContent =
+    material.type === "pdf"
+      ? "PDF document"
+      : material.type === "youtube"
+        ? "YouTube video"
+        : "Website resource";
 
   details.append(heading, typeText);
 
@@ -255,17 +328,69 @@ function createMaterialCard(material) {
     actions.append(link, download);
 
   } else {
-    link.textContent = material.type === "youtube"
-      ? "Watch video" : "Open resource";
+    link.textContent =
+      material.type === "youtube"
+        ? "Watch video"
+        : "Open resource";
 
     link.className = "resource-link";
     actions.append(link);
   }
 
+  // ADMIN-ONLY DELETE BUTTON
+  if (isAdmin(currentUser)) {
+    const deleteButton = document.createElement("button");
+
+    deleteButton.type = "button";
+    deleteButton.textContent = "🗑 Delete";
+    deleteButton.className = "delete-button";
+
+    deleteButton.addEventListener("click", async () => {
+      const confirmDelete = confirm(
+        `Are you sure you want to delete "${material.title}"?`
+      );
+
+      if (!confirmDelete) return;
+
+      deleteButton.disabled = true;
+      deleteButton.textContent = "Deleting...";
+
+      try {
+        // Check admin login again before deletion
+        if (!isAdmin(auth.currentUser)) {
+          throw new Error("Only the administrator can delete materials.");
+        }
+
+        await deleteDoc(
+          doc(db, "materials", materialId)
+        );
+
+        alert("Material deleted successfully!");
+
+        await loadMaterials();
+
+      } catch (error) {
+        console.error("Delete error:", error);
+
+        alert(
+          error.message ||
+          "Unable to delete material. Check Firestore rules."
+        );
+
+        deleteButton.disabled = false;
+        deleteButton.textContent = "🗑 Delete";
+      }
+    });
+
+    actions.appendChild(deleteButton);
+  }
+
   card.append(details, actions);
+
   return card;
 }
 
+// LOAD MATERIALS
 async function loadMaterials() {
   showOnly("materialsView");
 
@@ -276,7 +401,10 @@ async function loadMaterials() {
   list.innerHTML = "<p>Loading materials...</p>";
 
   try {
-    const snapshot = await getDocs(collection(db, "materials"));
+    const snapshot = await getDocs(
+      collection(db, "materials")
+    );
+
     const matching = [];
 
     snapshot.forEach((docSnap) => {
@@ -287,7 +415,10 @@ async function loadMaterials() {
         material.medium === selectedMedium &&
         material.category === selectedCategory
       ) {
-        matching.push(material);
+        matching.push({
+          id: docSnap.id,
+          data: material
+        });
       }
     });
 
@@ -301,17 +432,23 @@ async function loadMaterials() {
       title.textContent = "Materials coming soon!";
 
       const message = document.createElement("p");
-      message.textContent = "Resources for this section will be added later.";
+      message.textContent =
+        "Resources for this section will be added later.";
 
       empty.append(title, message);
       list.appendChild(empty);
+
       return;
     }
 
-    matching.sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+    matching.sort((a, b) =>
+      (a.data.title || "").localeCompare(b.data.title || "")
+    );
 
-    matching.forEach(material => {
-      list.appendChild(createMaterialCard(material));
+    matching.forEach(item => {
+      list.appendChild(
+        createMaterialCard(item.data, item.id)
+      );
     });
 
   } catch (error) {
@@ -322,6 +459,7 @@ async function loadMaterials() {
   }
 }
 
+// CLOUDINARY PDF UPLOAD
 async function uploadPdfToCloudinary(file) {
   if (!file || file.type !== "application/pdf") {
     throw new Error("Please choose a PDF file.");
@@ -351,7 +489,8 @@ async function uploadPdfToCloudinary(file) {
     console.error("Cloudinary upload response:", result);
 
     throw new Error(
-      result.error?.message || "PDF upload failed. Check Cloudinary settings."
+      result.error?.message ||
+      "PDF upload failed. Check Cloudinary settings."
     );
   }
 
@@ -366,13 +505,19 @@ async function uploadPdfToCloudinary(file) {
   };
 }
 
+// UPLOAD MATERIAL FORM
 $("uploadForm")?.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   const status = $("uploadStatus");
 
   if (!isAdmin(currentUser)) {
-    showMessage(status, "Please sign in with the administrator account first.", true);
+    showMessage(
+      status,
+      "Please sign in with the administrator account first.",
+      true
+    );
+
     return;
   }
 
@@ -426,7 +571,9 @@ $("uploadForm")?.addEventListener("submit", async (event) => {
         }
 
       } catch {
-        throw new Error("Enter a valid link beginning with https:// or http://.");
+        throw new Error(
+          "Enter a valid link beginning with https:// or http://."
+        );
       }
 
       url = parsed.href;
@@ -445,26 +592,36 @@ $("uploadForm")?.addEventListener("submit", async (event) => {
 
     showMessage(status, "Saving material details...");
 
-    await addDoc(collection(db, "materials"), {
-      class: className,
-      subject: subjectForClass(className),
-      medium,
-      category,
-      title,
-      type,
-      url,
-      downloadUrl: downloadUrl || url,
-      uploadedBy: currentUser.email,
-      createdAt: serverTimestamp()
-    });
+    await addDoc(
+      collection(db, "materials"),
+      {
+        class: className,
+        subject: subjectForClass(className),
+        medium,
+        category,
+        title,
+        type,
+        url,
+        downloadUrl: downloadUrl || url,
+        uploadedBy: currentUser.email,
+        createdAt: serverTimestamp()
+      }
+    );
 
     $("uploadForm").reset();
-    $("uploadType").dispatchEvent(new Event("change"));
+
+    $("uploadType").dispatchEvent(
+      new Event("change")
+    );
 
     showMessage(
       status,
       "Material added successfully! It is now available in the matching teacher/student section."
     );
+
+    if (selectedCategory) {
+      await loadMaterials();
+    }
 
   } catch (error) {
     console.error("Saving material failed:", error);
@@ -479,4 +636,5 @@ $("uploadForm")?.addEventListener("submit", async (event) => {
     $("uploadSubmit").disabled = false;
   }
 });
+
 
